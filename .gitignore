@@ -13,6 +13,7 @@
 !/agnes-image/
 !/agnes-video/
 !/opendesign/
+!/user-todo/
 
 # 注：插件目录一律顶层，目录名 = plugin.yaml 的 name。
 # 早期用过分类目录（model-providers/、image_gen/、video_gen/），已废弃；

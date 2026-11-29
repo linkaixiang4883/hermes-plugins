@@ -1,10 +1,10 @@
 # hermes-plugins
 
-[![Hermes](https://img.shields.io/badge/Hermes-%E2%89%A5%200.21.6-6e56cf?style=flat-square)](https://github.com/NousResearch/hermes-agent)
-![plugins](https://img.shields.io/badge/plugins-6-2f81f7?style=flat-square)
+[![Hermes](https://img.shields.io/badge/Hermes-%E2%89%A5%200.21.6%20%2F%200.23.1-6e56cf?style=flat-square)](https://github.com/NousResearch/hermes-agent)
+![plugins](https://img.shields.io/badge/plugins-7-2f81f7?style=flat-square)
 ![docs](https://img.shields.io/badge/%E6%AF%8F%E6%8F%92%E4%BB%B6-AGENT--INSTALL%20%2B%20CHANGELOG-3fb950?style=flat-square)
 
-> 六个自建 [Hermes Agent](https://github.com/NousResearch/hermes-agent) 插件：一个模型对账台、一个套餐用量芯片、Agnes AI 的文本 / 图像 / 视频，以及 OpenDesign Cloud 网关。
+> 七个自建 [Hermes Agent](https://github.com/NousResearch/hermes-agent) 插件：一个模型对账台、一个套餐用量芯片、一个给**人**用的待办清单、Agnes AI 的文本 / 图像 / 视频，以及 OpenDesign Cloud 网关。
 > 一仓多插件，**每个都能单独装**，互不依赖。
 
 [插件一览](#插件一览) • [快速开始](#快速开始) • [配置](#配置) • [通过-agent-安装](#通过-agent-安装) • [更新与卸载](#更新与卸载) • [已知限制](#已知限制) • [安全边界](#安全边界) • [故障排查](#故障排查) • [项目结构](#项目结构)
@@ -19,8 +19,9 @@
 | [`agnes-image`](agnes-image/) | 生成后端 | 文生图 / 图生图 / 多图合成，国际站 `agnes-image` + 国内站 `agnes-cn-image` | 是 | `1.2.2` |
 | [`agnes-video`](agnes-video/) | 生成后端 | 文生视频 / 图生视频 / 关键帧动画，异步任务 + 轮询；`agnes-video-2.5` / `2.5-flash` | 是 | `1.3.2` |
 | [`opendesign`](opendesign/) | 模型 provider | OpenDesign Cloud 套餐网关（`amr-link.open-design.ai/v1`）；chat completions 主路径，上下文 / 输出 / 图片模态取自 `/v1/models` | 是 | `0.3.2` |
+| [`user-todo`](user-todo/) | 桌面面板 + 仪表盘页 | **面向人**的待办清单：agent 把需要你拍板/动手的事项记进来，桌面停靠面板与仪表盘页都能增删改；每条带会话、项目。REST 接口见 [`user-todo/API.md`](user-todo/API.md) | 否 | `0.2.2` |
 
-`requires_hermes`：前 5 个 **≥ 0.21.6**，`opendesign` **≥ 0.23.1**。版本真源是各插件 `plugin.yaml` 的 `version`。
+`requires_hermes`：前 5 个 **≥ 0.21.6**，`opendesign` 与 `user-todo` **≥ 0.23.1**。版本真源是各插件 `plugin.yaml` 的 `version`。
 
 > [!NOTE]
 > 三个 agnes 插件各自注册**两个 provider**（国际站 + 国内站），所以在选择器里是**两个并列条目**。
@@ -32,7 +33,7 @@
 
 ## 快速开始
 
-前置：机器上有 `git`；Hermes 版本满足上表。六个插件走同一条命令形态：
+前置：机器上有 `git`；Hermes 版本满足上表。七个插件走同一条命令形态：
 
 ```bash
 # 两个工具
@@ -46,11 +47,17 @@ hermes plugins install linkaixiang4883/hermes-plugins/agnes-video --enable
 
 # OpenDesign Cloud
 hermes plugins install linkaixiang4883/hermes-plugins/opendesign --enable
+
+# 用户待办（桌面面板 + 仪表盘页）
+hermes plugins install linkaixiang4883/hermes-plugins/user-todo --enable
 ```
 
 > [!WARNING]
-> **装完必须重启承载插件的进程**：桌面端 App（整进程重开，`/restart` 不够）、`hermes dashboard` 或 `gateway run`。
-> 不重启的话，选择器里看不到新注册的 provider，页面 / 接口也可能 404。
+> **agent 半 / provider 必须重启承载进程**：桌面端 App（整进程重开，`/restart` 不够）或 `hermes gateway run`。
+> 不重启的话，选择器里看不到新注册的 provider，工具与系统提示小节也不会更新。
+>
+> **dashboard 不必为「新启用」重启**（0.23.x）：启动时挂载已启用的插件，之后才 enable 的在**首个请求**热挂载；
+> 只有「改了已挂载插件的 `dashboard/plugin_api.py` / `manifest.api`」才需要重启一次。
 
 > [!TIP]
 > **验收三步**：`hermes plugins list` 看到 `enabled` 与正确版本 → `hermes plugins doctor <插件名>` 打出
@@ -108,7 +115,7 @@ hermes plugins disable <插件名>    # 停用，不删文件
 hermes plugins remove <插件名>     # 连目录一起删
 ```
 
-`<插件名>` 取 `model-audit` / `opencode-go-usage` / `agnes` / `agnes-image` / `agnes-video` / `opendesign`。
+`<插件名>` 取 `model-audit` / `opencode-go-usage` / `user-todo` / `agnes` / `agnes-image` / `agnes-video` / `opendesign`。
 **插件名 ≠ provider id**：`config.yaml` 与 `hermes model` 里写的是 provider id
 （`agnes` / `agnes-cn` / `agnes-image` / `agnes-cn-image` / `agnes-video` / `agnes-cn-video` / `opendesign`）。
 
@@ -143,10 +150,11 @@ hermes plugins install linkaixiang4883/hermes-plugins/<插件名> --enable
 - **未登记模型不发 `reasoning_effort`**：网关上新增模型要等一次插件发布（写进静态表）才有档位，避免发错值 400。
 - **`opendesign` 不覆盖错误分类**：429 / 额度 / 鉴权全部交回 Hermes 内置策略（`rate_limit` → 原地重试 → 轮换凭据 → fallback）。
 - **`opencode-go-usage` 的 GOAT 月窗可能缺席**：`planId` 查不到套餐表或订阅接口失败时只显示 5h / 周；未开始的窗口没有重置倒计时。
+- **`user-todo` 的注入是快照**：系统提示里那份待办只在**新建会话 / 压缩边界**渲染；会话中途新增的条目不会自动出现，要 `user_todo list` 复核。
 
 ## 安全边界
 
-- 六个插件都**不发遥测、不上传数据**。
+- 七个插件都**不发遥测、不上传数据**。
 - `model-audit` 的调用元数据（模型 / 端点 / 时间 / 耗时 / 会话 id）只写在本机 `<HERMES_HOME>/plugin-data/model-audit/`（SQLite），
   **不含消息正文**；会话标题不落库 —— 渲染时只读 Hermes 的 `state.db` 当场取，取不到就空着。它不碰任何 key。
 - 凭据：模型 provider 由 Hermes 框架按 `env_vars` 解析；图像 / 视频后端走 `agent.secret_scope.get_secret()`
@@ -160,12 +168,12 @@ hermes plugins install linkaixiang4883/hermes-plugins/<插件名> --enable
 | 症状 | 先看哪里 |
 |---|---|
 | 插件没加载 | `hermes plugins list`（`requires_hermes` 不满足会写原因）→ `hermes plugins doctor <插件名>` |
-| 页面 / 接口 404 | `plugins.enabled` 里有它吗；`enable` 是否早于进程重启 |
+| 页面 / 接口 404 | `plugins.enabled` 里有它吗；0.23.x 起 enable 后首个请求会热挂载，日志看 `Mounted…` / `Hot-mounted…` |
 | 桌面芯片不显示 | 是否正在用这两家的套餐模型（门控命中才注册芯片） |
 | 模型 / 图像 / 视频选不到 | `hermes model` / `hermes tools` 里有没有；视频还要 `hermes tools enable video_gen` |
 | 芯片显示 `Go —` / `GOAT —` | 凭证池与 `.env` 里都没有对应 key |
 | `validate` 打 `⚠ private core imports` | 已知债，见「安全边界」，不是装坏 |
-| 版本对不上 | `plugin.yaml` ↔ `dashboard/manifest.json` ↔ 本表 ↔ `CHANGELOG.md` |
+| 版本对不上 | `plugin.yaml`（真源）↔ `dashboard/manifest.json` ↔ `openapi.yaml` 的 `info.version`（有接口契约的）↔ 本表 ↔ `AGENT-INSTALL.md` 期望值 ↔ `CHANGELOG.md` |
 
 ## 项目结构
 
@@ -173,6 +181,7 @@ hermes plugins install linkaixiang4883/hermes-plugins/<插件名> --enable
 hermes-plugins/
 ├── model-audit/         # 仪表盘页 + 采集钩子 + SQLite 对账库
 ├── opencode-go-usage/   # 桌面芯片 + 只读用量后端（dashboard/ + desktop/）
+├── user-todo/           # 面向人的待办：agent 工具 + 仪表盘页 + 桌面面板 + REST 契约（API.md / openapi.yaml）
 ├── agnes/               # 模型 provider：agnes + agnes-cn
 ├── agnes-image/         # 图像生成后端：agnes-image + agnes-cn-image
 ├── agnes-video/         # 视频生成后端：agnes-video + agnes-cn-video
@@ -180,7 +189,7 @@ hermes-plugins/
 ```
 
 每个插件目录固定包含 `plugin.yaml`、`__init__.py`、`AGENT-INSTALL.md`、`CHANGELOG.md`；
-有界面的另有 `dashboard/`（仪表盘页 + 后端）或 `desktop/`（桌面芯片）。本仓**没有构建步骤**，源码即产物。
+有界面的另有 `dashboard/`（仪表盘页 + 后端）或 `desktop/`（桌面 UI：状态栏芯片或停靠面板）。本仓**没有构建步骤**，源码即产物。
 
 ---
 
