@@ -86,6 +86,18 @@ CREATE INDEX IF NOT EXISTS idx_approvals_alias ON approvals(requested_model);
 CREATE UNIQUE INDEX IF NOT EXISTS uq_approvals
     ON approvals(requested_model, COALESCE(upstream_model,''), COALESCE(endpoint_id,''));
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT, updated_at REAL);
+-- 非 2xx 响应（429/5xx = 超载/限流的直接信号）：response hook 里记录，post_api_request 不会为失败调用触发
+CREATE TABLE IF NOT EXISTS http_errors (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts REAL NOT NULL,
+    status INTEGER NOT NULL,
+    provider TEXT NOT NULL DEFAULT '',
+    base_url TEXT NOT NULL DEFAULT '',
+    method TEXT NOT NULL DEFAULT '',
+    session_id TEXT NOT NULL DEFAULT '',
+    created_at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_http_errors_ts ON http_errors(ts DESC);
 """
 
 
@@ -206,6 +218,17 @@ def schema_ready(path: Optional[Path] = None) -> bool:
         return False
 
 
+def _has_table(path: Path, name: str) -> bool:
+    """只读探测某张表是否存在（新表不参与 schema_ready，避免旧后端在 agent 重启前显示未初始化）。"""
+    try:
+        with connect(path, readonly=True) as conn:
+            return conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (str(name),)
+            ).fetchone() is not None
+    except sqlite3.Error:
+        return False
+
+
 def _create_schema(db: Path, *, attempts: int = 5) -> None:
     """DDL + 迁移（幂等）。多进程同时启动时用 busy/locked 重试兜底（SQLite 原生锁 + busy_timeout=2000ms）。"""
     last: Optional[Exception] = None
@@ -299,10 +322,10 @@ def ensure_db(path: Optional[Path] = None) -> None:
     再 DDL + 迁移（带重试）。
     """
     db = Path(path or db_path())
-    if schema_ready(db):
+    if schema_ready(db) and _has_table(db, "http_errors"):
         return
     adopt_legacy_db(db)
-    if schema_ready(db):
+    if schema_ready(db) and _has_table(db, "http_errors"):
         return
     _create_schema(db)
 
@@ -543,6 +566,23 @@ def insert_call(path: Optional[Path], row: Dict[str, Any]) -> None:
     sql = f"INSERT INTO calls ({','.join(_COLUMNS)}) VALUES ({','.join('?' * len(_COLUMNS))})"
     with connect(path) as conn:
         conn.execute(sql, tuple(row.get(c) for c in _COLUMNS))
+        conn.commit()
+
+
+def insert_http_error(status: int, *, provider: str = "", base_url: str = "",
+                      method: str = "", session_id: str = "", ts: Optional[float] = None,
+                      path: Optional[Path] = None) -> None:
+    """记录一次非 2xx 响应（429/5xx = 超载/限流信号）。fail-open 由调用方兜底。"""
+    target = Path(path or db_path())
+    if not _has_table(target, "http_errors"):
+        ensure_db(target)
+    now = time.time()
+    with connect(target) as conn:
+        conn.execute(
+            "INSERT INTO http_errors(ts, status, provider, base_url, method, session_id, created_at) "
+            "VALUES(?,?,?,?,?,?,?)",
+            (float(ts or now), int(status), str(provider or ""), str(base_url or ""),
+             str(method or ""), str(session_id or ""), now))
         conn.commit()
 
 
@@ -942,3 +982,165 @@ def summarize(path: Optional[Path], *, days: int = 7,
     return {"totals": counts, "by_alias": aliases, "profiles": profiles,
             "groups": group_rows, "group_by": use_group or "alias",
             "days": days, "retention_days": retention_days(path)}
+
+
+# ---------------------------------------------------------------- 性能统计（0.5.0）
+PERF_GROUPS = ("provider", "provider_model", "endpoint", "profile")
+PERF_MAX_GROUPS = 40
+
+
+def _pctl(values: List[float], p: float) -> Optional[float]:
+    if not values:
+        return None
+    ordered = sorted(values)
+    # nearest-rank；不用 round()（banker's rounding 会让小样本中位数偏低）
+    idx = int((len(ordered) - 1) * p + 0.5)
+    return round(ordered[max(0, min(len(ordered) - 1, idx))], 3)
+
+
+def _stats(values: List[float]) -> Dict[str, Any]:
+    if not values:
+        return {"p50": None, "p95": None, "avg": None, "max": None, "n": 0}
+    return {"p50": _pctl(values, 0.5), "p95": _pctl(values, 0.95),
+            "avg": round(sum(values) / len(values), 3), "max": round(max(values), 3),
+            "n": len(values)}
+
+
+def _perf_key(row: Dict[str, Any], group: str) -> str:
+    if group == "endpoint":
+        return str(row.get("base_url") or "(unknown)")
+    if group == "profile":
+        return profile_key(row.get("profile_name"), row.get("profile_home")) or "(unknown)"
+    provider = str(row.get("provider") or "(unknown)")
+    if group == "provider":
+        return provider
+    return f"{provider} · {row.get('requested_model') or '(unknown)'}"
+
+
+def perf_summary(path: Optional[Path], *, days: int = 7, hours: Optional[int] = None,
+                 group: str = "provider_model", profile: Optional[str] = None) -> Dict[str, Any]:
+    """性能聚合：窗口内按 group 统计 TTFT / 时长 / 吞吐 / 慢调用 / finish 分布 + 每 provider 最近 alias。
+
+    只读；包含 no_signal 行（性能与模型自证无关）。
+    """
+    days = max(1, int(days))
+    span = int(hours) * 3600 if hours else days * 86400
+    cutoff = time.time() - span
+    where = "ts_start >= ?"
+    params: List[Any] = [cutoff]
+    if profile:
+        where += f" AND {_PROFILE_EXPR} = ?"
+        params.append(profile)
+    with connect(path, readonly=True) as conn:
+        rows = [dict(r) for r in conn.execute(
+            "SELECT ts_start, provider, requested_model, base_url, endpoint_id, profile_name, "
+            "profile_home, ttfb_s, duration_s, input_tokens, output_tokens, finish_reason "
+            f"FROM calls WHERE {where}", tuple(params))]
+    err_rows: List[Dict[str, Any]] = []
+    if _has_table(Path(path or db_path()), "http_errors"):
+        with connect(path, readonly=True) as conn:
+            err_rows = [dict(r) for r in conn.execute(
+                "SELECT ts, status, provider FROM http_errors WHERE ts >= ?", (cutoff,))]
+    buckets: Dict[str, Dict[str, Any]] = {}
+    for r in rows:
+        key = _perf_key(r, group)
+        b = buckets.setdefault(key, {"key": key, "calls": 0, "ttfb": [], "dur": [],
+                                     "tok": [], "gen": [], "in": [], "out": [],
+                                     "finish": {}, "slow_dur": 0, "slow_ttfb": 0,
+                                     "last_ts": 0.0, "_sample": r})
+        b["calls"] += 1
+        b["_sample"] = r
+        ttfb, dur = r.get("ttfb_s"), r.get("duration_s")
+        if ttfb is not None:
+            b["ttfb"].append(float(ttfb))
+            if float(ttfb) > 10:
+                b["slow_ttfb"] += 1
+        if dur is not None:
+            b["dur"].append(float(dur))
+            if float(dur) > 30:
+                b["slow_dur"] += 1
+        if r.get("input_tokens") is not None:
+            b["in"].append(float(r["input_tokens"]))
+        out = r.get("output_tokens")
+        if out is not None:
+            b["out"].append(float(out))
+            # 吞吐只用 >=10 token 的样本（太短噪声极大）
+            if out >= 10 and dur and float(dur) > 0:
+                b["tok"].append(float(out) / float(dur))
+                gen = float(dur) - float(ttfb or 0)
+                if gen > 0.05:
+                    b["gen"].append(float(out) / gen)
+        fr = str(r.get("finish_reason") or "unknown")
+        b["finish"][fr] = b["finish"].get(fr, 0) + 1
+        b["last_ts"] = max(b["last_ts"], float(r.get("ts_start") or 0))
+    total = len(rows)
+    groups = []
+    for b in buckets.values():
+        sample = b.pop("_sample")
+        groups.append({
+            "key": b["key"],
+            "provider": sample.get("provider"),
+            # provider 分组时没有唯一模型：置 null（不拿最后一行样本冒充）
+            "model": sample.get("requested_model") if group == "provider_model" else None,
+            "endpoint": sample.get("base_url"),
+            "profile": profile_key(sample.get("profile_name"), sample.get("profile_home")),
+            "calls": b["calls"],
+            "share": round(b["calls"] / total, 3) if total else 0.0,
+            "ttfb": _stats(b["ttfb"]),
+            "duration": _stats(b["dur"]),
+            "tok_s": {"e2e_p50": _pctl(b["tok"], 0.5), "gen_p50": _pctl(b["gen"], 0.5)},
+            "tokens": {"in_avg": round(sum(b["in"]) / len(b["in"]), 1) if b["in"] else None,
+                       "out_avg": round(sum(b["out"]) / len(b["out"]), 1) if b["out"] else None},
+            "slow": {"ttfb_over_10s": round(b["slow_ttfb"] / b["calls"], 3),
+                     "dur_over_30s": round(b["slow_dur"] / b["calls"], 3)},
+            "finish": {k: round(v / b["calls"], 3) for k, v in b["finish"].items()},
+            "last_ts": b["last_ts"],
+        })
+    groups.sort(key=lambda g: -g["calls"])
+    truncated = len(groups) > PERF_MAX_GROUPS
+    groups = groups[:PERF_MAX_GROUPS]
+    # 每个 provider 的「最近一次请求 alias」= 最近一条调用的 requested_model，统计只算该模型
+    latest: Dict[str, Dict[str, Any]] = {}
+    prov_calls: Dict[str, int] = {}
+    for r in rows:
+        prov = str(r.get("provider") or "(unknown)")
+        prov_calls[prov] = prov_calls.get(prov, 0) + 1
+        if float(r.get("ts_start") or 0) > float(latest.get(prov, {}).get("ts_start") or 0):
+            latest[prov] = r
+    current = []
+    for prov, r in latest.items():
+        model = r.get("requested_model")
+        subset = [x for x in rows if str(x.get("provider") or "") == prov
+                  and x.get("requested_model") == model]
+        tt = [float(x["ttfb_s"]) for x in subset if x.get("ttfb_s") is not None]
+        du = [float(x["duration_s"]) for x in subset if x.get("duration_s") is not None]
+        ot = [float(x["output_tokens"]) for x in subset if x.get("output_tokens") is not None]
+        current.append({"provider": prov, "model": model, "calls": len(subset),
+                        "provider_calls": prov_calls.get(prov, 0),
+                        "share": round(len(subset) / prov_calls[prov], 3) if prov_calls.get(prov) else 0.0,
+                        "ttfb_p50": _pctl(tt, 0.5), "ttfb_p95": _pctl(tt, 0.95),
+                        "dur_p50": _pctl(du, 0.5), "dur_p95": _pctl(du, 0.95),
+                        "out_avg": round(sum(ot) / len(ot), 1) if ot else None,
+                        "last_ts": float(r.get("ts_start") or 0)})
+    current.sort(key=lambda c: -c["calls"])
+    err_by_status: Dict[str, int] = {}
+    err_by_provider: Dict[str, int] = {}
+    for e in err_rows:
+        key_s = str(e.get("status"))
+        err_by_status[key_s] = err_by_status.get(key_s, 0) + 1
+        p = str(e.get("provider") or "(unknown)")
+        err_by_provider[p] = err_by_provider.get(p, 0) + 1
+    err_total = len(err_rows)
+    errors = {
+        "total": err_total,
+        "rate": round(err_total / (total + err_total), 3) if (total + err_total) else 0.0,
+        "by_status": dict(sorted(err_by_status.items())),
+        "by_provider": [
+            {"provider": p, "errors": n, "calls": prov_calls.get(p, 0),
+             "rate": round(n / (n + prov_calls.get(p, 0)), 3) if (n + prov_calls.get(p, 0)) else 0.0}
+            for p, n in sorted(err_by_provider.items(), key=lambda kv: -kv[1])
+        ],
+    }
+    return {"window": {"days": None if hours else days, "hours": hours, "calls": total,
+                       "since": cutoff, "truncated": truncated},
+            "group": group, "groups": groups, "current": current, "errors": errors}

@@ -67,6 +67,21 @@ check("cf-ray 在白名单内", "cf-ray" in hdrs)
 check("agent 注册表命中", mod._AGENTS.get("s1") is agent)
 check("客户端→agent 映射命中", mod._CLIENT_AGENT.get(client._client) is agent)
 check("缺失目标 → False 不抛", mod._try_patch_served_model({"install_served_model_capture": None}) is False)
+
+
+# 非 2xx：429 落 http_errors（超载信号），且不污染成功槽位
+class FakeResp429:
+    status_code = 429
+    headers = {"retry-after": "1"}
+
+
+_before = dict(mod._LAST_BY_SESSION.get("s1", (0, {}))[1])
+hooks[0](FakeResp429())
+import sqlite3 as _sq  # noqa: E402
+with _sq.connect(os.environ["MODEL_AUDIT_DB"]) as _c:
+    _er = _c.execute("select status, session_id from http_errors order by id desc limit 1").fetchone()
+check("429 落 http_errors", bool(_er) and _er[0] == 429, str(_er))
+check("429 不覆盖成功槽位", mod._LAST_BY_SESSION.get("s1", (0, {}))[1] == _before)
 try:
     mod.on_post_api_request(session_id="s1", model="m", provider="p", usage={}, started_at=time.time())
     check("hook 回调不抛", True)

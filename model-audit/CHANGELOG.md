@@ -6,6 +6,28 @@
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-11-30
+
+### Changed
+
+- **界面重排（可读性）**：汇总卡改为等宽指标块（状态色圆点）；对账表合并「会话 id / 标题 / profile」与「provider / 端点」，状态改彩色胶囊、耗时与 finish 分两行、表头吸顶；分组 / 性能 / 认可管理统一为同一套面板与表格样式；工具栏按「筛选 / 刷新」分组。
+- **文档**：README 插件表、仪表盘 manifest 描述、AGENT-INSTALL 验收清单同步为新布局。
+
+## [0.6.0] - 2026-11-30
+
+### Added
+
+- **超载/错误率维度**：response hook 记录非 2xx（429/500/502/503/529）到新表 `http_errors`，`GET /perf` 新增 `errors` 块（总数 / 错误率 / 状态分布 / 按 provider），页面卡片显示「超载/错误 N 次（错误率 x%）」。
+- 说明：`post_api_request` 只在成功响应后触发，失败/重试调用不会进 `calls`；因此错误只能从 response hook 采集。
+- 旧库升级：`ensure_db` 现在会在两个早退分支都校验 `http_errors`，缺失时补建（避免老库永远不建表、错误采集静默失败）。
+
+## [0.5.0] - 2026-11-30
+
+### Added
+
+- **性能视图**：按 provider / provider+model / 端点（base_url）/ profile 聚合首字时间（TTFT）、总时长、输出吞吐（tok/s）、慢调用率与 finish_reason 分布；每个 provider 展示「最近一次请求 alias」的 P50/P95（含该 alias 占 provider 调用比例，`n<20` 的 P95 显示 —）。
+- **`GET /perf`**：只读聚合接口（`days`/`hours`/`group`/`profile`），60s 缓存；不依赖模型自证，`no_signal` 行也计入。
+
 ### Changed
 - 说明书：诊断文件改指实际落点 `$HERMES_HOME/plugin-data/model-audit/capture-debug.jsonl`（0.4.0 起随库移出插件树）。
 - 说明书：状态图例与顶部汇总卡补齐 `body_mismatch`（⚠️ 体证不同）/ `body_only`（○ 仅体证），与页面的 8 种展示态对齐。

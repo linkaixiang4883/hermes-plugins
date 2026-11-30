@@ -625,6 +625,87 @@ finally:
     if _saved_db_override is not None:
         os.environ["MODEL_AUDIT_DB"] = _saved_db_override
 
+# ---------------------------------------------------------------- ㉔ 性能聚合
+perf_db = Path(tempfile.mkdtemp(prefix="ma-perf-")) / "perf.db"
+core.ensure_db(perf_db)
+BASE = time.time() - 3600
+
+
+def _perf_row(i, **kw):
+    """直接 dict + insert_call：build_row 只读 started_at/usage 等键，列名键喂它会落 None。"""
+    row = dict(ts_start=BASE + i, ts_end=BASE + i + 2, duration_s=2.0, ttfb_s=1.0,
+               session_id="s1", turn_id="t", task_id="k", api_call_index=1, platform="desktop",
+               provider="provA", base_url="https://a/v1", api_mode="chat_completions",
+               requested_model="m1", body_model="m1", upstream_model=None, endpoint_id=None,
+               zen_model=None, upstream_log_id=None, header_ts=BASE + i,
+               finish_reason="stop", input_tokens=10, output_tokens=100, total_tokens=110,
+               profile_home="/h", profile_name="default", status="no_signal",
+               created_at=BASE + i, headers_json="{}")
+    row.update(kw)
+    core.insert_call(perf_db, row)
+
+
+for _i in range(5):
+    _perf_row(_i)
+_perf_row(9, ttfb_s=3.0, duration_s=12.0, output_tokens=200, requested_model="m2")
+
+perf = core.perf_summary(perf_db, days=7, group="provider_model")
+check("㉔ 总调用数", perf["window"]["calls"] == 6, perf["window"]["calls"])
+check("㉔ 分组键含 provider_model", {g["key"] for g in perf["groups"]} >= {"provA · m1", "provA · m2"},
+      [g["key"] for g in perf["groups"]])
+g1 = next(g for g in perf["groups"] if g["key"] == "provA · m1")
+check("㉔ 首字 p50", abs((g1["ttfb"]["p50"] or 0) - 1.0) < 1e-6, g1["ttfb"])
+check("㉔ 吞吐 e2e p50 = out/dur", abs((g1["tok_s"]["e2e_p50"] or 0) - 50.0) < 1e-6, g1["tok_s"])
+check("㉔ 生成吞吐 = out/(dur-ttfb)", abs((g1["tok_s"]["gen_p50"] or 0) - 100.0) < 1e-6, g1["tok_s"])
+check("㉔ 慢调用率", g1["slow"]["dur_over_30s"] == 0.0, g1["slow"])
+cur = {c["provider"]: c for c in perf["current"]}
+check("㉔ 当前 model = 最近一条的 model", cur["provA"]["model"] == "m2", cur.get("provA"))
+check("㉔ finish 分布", abs((g1["finish"].get("stop") or 0) - 1.0) < 1e-9, g1["finish"])
+check("㉔ 分组排序按调用量降序", [g["calls"] for g in perf["groups"]] ==
+      sorted([g["calls"] for g in perf["groups"]], reverse=True))
+other = core.perf_summary(perf_db, days=7, group="provider")
+check("㉔ 换分组不报错", other["group"] == "provider" and other["window"]["calls"] == 6)
+
+# 非 2xx（429/5xx）= 超载/限流信号
+core.insert_http_error(429, provider="provA", base_url="https://a/v1", path=perf_db)
+core.insert_http_error(429, provider="provA", base_url="https://a/v1", path=perf_db)
+core.insert_http_error(503, provider="provB", base_url="https://b/v1", path=perf_db)
+perf_e = core.perf_summary(perf_db, days=7, group="provider")
+check("㉔ 错误总数", perf_e["errors"]["total"] == 3, perf_e["errors"])
+check("㉔ 错误率 = err/(calls+err)", abs(perf_e["errors"]["rate"] - 3 / 9) < 1e-3,
+      perf_e["errors"]["rate"])
+check("㉔ 状态分布", perf_e["errors"]["by_status"] == {"429": 2, "503": 1},
+      perf_e["errors"]["by_status"])
+check("㉔ 按 provider 错误数",
+      {p["provider"]: p["errors"] for p in perf_e["errors"]["by_provider"]} == {"provA": 2, "provB": 1},
+      perf_e["errors"]["by_provider"])
+
+# 40 天前的行不进 7 天窗口
+_old = time.time() - 40 * 86400
+_perf_row(20, ts_start=_old, ts_end=_old + 2, created_at=_old)
+win = core.perf_summary(perf_db, days=7, group="provider")
+check("㉔ 窗口裁剪", win["window"]["calls"] == 6, win["window"]["calls"])
+
+# 单样本：p50/p95 都等于样本值（UI 层另有 n<20 显示 — 的规则）
+_perf_row(21, profile_name="solo", profile_home="/solo", ttfb_s=7.5, duration_s=9.0)
+solo = core.perf_summary(perf_db, days=7, group="provider", profile="solo")
+check("㉔ 单样本 p50=p95=样本值",
+      solo["groups"][0]["ttfb"]["p50"] == 7.5 and solo["groups"][0]["ttfb"]["p95"] == 7.5,
+      solo["groups"][0]["ttfb"])
+
+none_perf = core.perf_summary(perf_db, days=7, group="provider", profile="不存在")
+check("㉔ profile 过滤后为空", none_perf["window"]["calls"] == 0 and none_perf["groups"] == []
+      and none_perf["current"] == [])
+
+# ㉕ 0.6.0 迁移：老库（无 http_errors）调 ensure_db 必须补建该表
+old_db = Path(tempfile.mkdtemp(prefix="ma-old-")) / "old.db"
+core.ensure_db(old_db)
+with sqlite3.connect(old_db) as _oc:
+    _oc.execute("DROP TABLE http_errors")
+check("㉕ 模拟老库：http_errors 已删", not core._has_table(old_db, "http_errors"))
+core.ensure_db(old_db)
+check("㉕ ensure_db 补建 http_errors", core._has_table(old_db, "http_errors"))
+
 print()
 print("FAILED:", failures if failures else "none")
 sys.exit(1 if failures else 0)

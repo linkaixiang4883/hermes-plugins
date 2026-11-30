@@ -51,8 +51,32 @@ const sessionStorageStub = {
   getItem: (k) => (k in store ? store[k] : null),
   setItem: (k, v) => { store[k] = String(v); },
 };
+let perfFail = false;
 const fetchJSON = (url, init) => {
   calls.push({ url, method: (init && init.method) || "GET", body: init && init.body });
+  if (url.indexOf("/perf") >= 0) {
+    if (perfFail) return Promise.reject(new Error("500 boom"));
+    return {
+      window: { days: 7, hours: null, calls: 42, truncated: false },
+      group: "provider_model", initialized: true,
+      errors: { total: 3, rate: 0.07, by_status: { "429": 2, "503": 1 },
+                by_provider: [{ provider: "opendesign", errors: 3, calls: 30, rate: 0.091 }] },
+      groups: [
+        { key: "opendesign · deepseek-v4.1-flash", calls: 30, share: 0.71,
+          ttfb: { p50: 5.3, p95: 8.6 }, duration: { p50: 8.4, p95: 34.3 },
+          tok_s: { e2e_p50: 76.7 }, slow: { dur_over_30s: 0.06 },
+          finish: { tool_calls: 0.93, stop: 0.07 }, last_ts: 1796027141 },
+        { key: "opencode-go · deepseek-v4.1-flash", calls: 12, share: 0.29,
+          ttfb: { p50: 3.7, p95: 8.1 }, duration: { p50: 8.6, p95: 33.4 },
+          tok_s: { e2e_p50: 73.4 }, slow: { dur_over_30s: 0.05 },
+          finish: { stop: 1.0 }, last_ts: 1796027000 },
+      ],
+      current: [
+        { provider: "opendesign", model: "deepseek-v4.1-flash", calls: 30, provider_calls: 42, share: 0.71,
+          ttfb_p50: 5.3, ttfb_p95: 8.6, dur_p50: 8.4, dur_p95: 34.3, out_avg: 1222, last_ts: 1796027141 },
+      ],
+    };
+  }
   if (url.indexOf("/rows") >= 0) {
     const off = Number((url.match(/offset=(\d+)/) || [0, "0"])[1]);
     const rows = off === 0
@@ -270,6 +294,29 @@ ok("视图状态已持久化（sessionStorage）",
    String(store["model-audit:ui"] || "").indexOf("autoRefresh") >= 0
    && String(store["model-audit:ui"] || "").indexOf('"view":"audit"') >= 0,
    String(store["model-audit:ui"] || "").slice(0, 120));
+
+// ⑪ 性能视图：切 tab → 取 /perf → 卡片 + 表格
+const perfBtn = findBtn(currentTree, "性能");
+ok("⑪ 有「性能」视图按钮", !!perfBtn);
+if (perfBtn) { perfBtn.props.onClick(); await tick(); render(); await tick(); render(); }
+ok("⑪ 切到性能会请求 /perf", calls.some((c) => c.url.indexOf("/perf") >= 0),
+   JSON.stringify(calls.map((c) => c.url).slice(-4)));
+const perfText = textOf(currentTree);
+ok("⑪ 卡片显示 provider · model", perfText.indexOf("opendesign · deepseek-v4.1-flash") >= 0, perfText.slice(0, 160));
+ok("⑪ 卡片显示首字 P50", perfText.indexOf("首字 P50 5.3s") >= 0, perfText.slice(0, 220));
+ok("⑪ 表格显示 tok/s", perfText.indexOf("76.7") >= 0, perfText.slice(0, 320));
+ok("⑪ finish 分布列", perfText.indexOf("tool_calls 93%") >= 0, perfText.slice(0, 320));
+ok("⑪ 错误率汇总", perfText.indexOf("错误 3 次") >= 0 && perfText.indexOf("429 2") >= 0, perfText.slice(0, 260));
+ok("⑪ 卡片超载行", perfText.indexOf("超载/错误 3 次（错误率 9%）") >= 0, perfText.slice(0, 320));
+
+// ⑫ /perf 失败 → 显示「性能数据加载失败」，不伪装成「没有调用」
+const winSel = walk(currentTree).find((n) => n && n.props && n.props["data-act"] === "perf-window");
+ok("⑫ 找得到时间窗下拉", !!winSel);
+perfFail = true;
+if (winSel) { winSel.props.onChange({ target: { value: "30d" } }); await tick(); render(); await tick(); render(); }
+const perfFailText = textOf(currentTree);
+ok("⑫ 读失败显示错误", perfFailText.indexOf("性能数据加载失败") >= 0, perfFailText.slice(0, 200));
+ok("⑫ 读失败不显示空窗口", perfFailText.indexOf("该时间窗内没有调用") < 0, perfFailText.slice(0, 200));
 
 console.log();
 console.log("FAILED:", fail.length ? fail : "none");

@@ -81,10 +81,24 @@ def _remember(sid: str, headers: Dict[str, str]) -> None:
 def _on_response_factory(http_client: Any, fallback_agent: Any):
     def _on_response(response: Any) -> None:
         try:
-            if not (200 <= int(getattr(response, "status_code", 0)) < 300):
-                return
             # 懒解析：客户端可能已被新 agent 复用（压缩后），闭包里的 agent 可能是旧的。
             agent = _CLIENT_AGENT.get(http_client) or fallback_agent
+            code = int(getattr(response, "status_code", 0) or 0)
+            if not (200 <= code < 300):
+                # 非 2xx（429/5xx）= 超载/限流的直接信号；post_api_request 不会为失败调用触发
+                try:
+                    req = getattr(response, "request", None)
+                    core.insert_http_error(
+                        code,
+                        provider=str(getattr(agent, "provider", "") or ""),
+                        base_url=str(getattr(agent, "base_url", "") or ""),
+                        method=str(getattr(req, "method", "") or ""),
+                        session_id=str(getattr(agent, "session_id", "") or ""),
+                    )
+                    _debug("error", status=code, sid=str(getattr(agent, "session_id", "") or ""))
+                except Exception:
+                    pass
+                return
             sid = str(getattr(agent, "session_id", "") or "")
             keep = _keep_headers(getattr(response, "headers", None))
             _remember(sid, keep)

@@ -6,7 +6,7 @@
 
 | 项 | 值 |
 |---|---|
-| 包版本 | `0.4.2`（与本仓库 `model-audit/` 当前文件逐字节一致，sha256 见附录 A） |
+| 包版本 | `0.6.1`（与本仓库 `model-audit/` 当前文件逐字节一致，sha256 见附录 A） |
 | 安装源 | 本文件所在的目录 = 插件树本身，同时是 **Git 仓库的子目录**（`hermes plugins install` 可直接装，见 §3.1）；本说明书随插件一起装进去 |
 | 安装目标 | `<HERMES_HOME>/plugins/model-audit/` |
 | 派生目标 | 无。本插件**没有桌面半**（不在桌面端 App 里加 UI）；页面由仪表盘的插件机制直接加载 |
@@ -41,7 +41,7 @@
 |---|---|---|---|
 | agent 半（**服务端**） | `__init__.py` + `model_audit_core.py` | 运行时给核心的 served-model 采集**包一层响应钩子**（白名单响应头按 session 暂存），并在 `post_api_request` hook 里把原始事实落库；**唯一负责建库 / 迁移**（register 时 `ensure_db`，幂等 + busy 重试）。库在 `$HH/plugin-data/model-audit/`（0.4.0 起） | agent/gateway 进程重启后 |
 | 后端半（**客户端**） | `dashboard/plugin_api.py` | FastAPI 路由 `/api/plugins/model-audit/{health,rows,summary,approvals,settings,builtin,maintenance/prune}`；**只读探测 `schema_ready`，不建库、不改 schema**——库未就绪时读接口返回空结果 + `initialized:false`，写接口 503（绝不 500），单写者 ⇒ 无跨半竞态 | 该插件进 `plugins.enabled` **且** 承载仪表盘的后端进程重启 |
-| 页面半 | `dashboard/dist/index.js` | 仪表盘页（对账 / 分组统计 / 认可管理 三视图） | 仪表盘刷新即加载 |
+| 页面半 | `dashboard/dist/index.js` | 仪表盘页（对账 / 分组统计 / 性能 / 认可管理 四视图） | 仪表盘刷新即加载 |
 
 **它不做什么**（边界写死，别多做也别担心）：
 
@@ -121,7 +121,7 @@ hermes plugins install linkaixiang4883/hermes-plugins/model-audit --enable     #
 ```powershell
 # Windows（pwsh）——Windows 上 file:// 必须写成两斜杠 file://C:/…
 # （RFC 的三斜杠 file:///C:/… 会被 git 解析成 /C:/… 后失败，实测如此）
-$repo = '<仓库根目录绝对路径，如 C:/Users/me/Downloads/hermes-plugins>'
+$repo = '<仓库根目录绝对路径，如 /repo/hermes-plugins>'
 hermes plugins install "file://$repo#model-audit" --enable
 ```
 
@@ -146,13 +146,13 @@ hermes plugins install "file://<仓库根目录绝对路径>#model-audit" --enab
 ```
 <HERMES_HOME>/plugins/model-audit/
 ├── AGENT-INSTALL.md             # 本说明书（随插件走；不参与附录 A 校验）
-├── plugin.yaml                  # 清单：name=model-audit, version=0.4.2, provides_hooks=[post_api_request]
+├── plugin.yaml                  # 清单：name=model-audit, version=0.6.1, provides_hooks=[post_api_request]
 ├── __init__.py                  # agent 半（响应钩子 + post_api_request 落库）
 ├── model_audit_core.py          # 共享核心（判定 / 认可 / 标题只读 / 清理 / 分组）
 ├── dashboard/
 │   ├── manifest.json            # tab.path=/model-audit（Analytics 之后）+ api=plugin_api.py
 │   ├── plugin_api.py            # 后端（读端点 + 认可/设置/清理写端点）
-│   └── dist/index.js            # 页面（三视图，ESM）
+│   └── dist/index.js            # 页面（四视图，ESM）
 └── tests/
     ├── test_audit_core.py       # 离线自检（§5.1 用）
     ├── test_agent_half.py
@@ -196,7 +196,7 @@ hermes plugins enable model-audit
 核对：
 
 ```bash
-hermes plugins list | grep -i model-audit      # 期望 Status = enabled，Version = 0.4.2
+hermes plugins list | grep -i model-audit      # 期望 Status = enabled，Version = 0.6.1
 hermes plugins doctor model-audit              # 读法见 §5.2（≤0.3.0 才会报 WinError 32，见 §6）
 ```
 
@@ -278,7 +278,7 @@ hermes plugins doctor model-audit
 期望（逐字读这两行，其余都别看）：
 
 ```
-  manifest: model-audit 0.4.2 (standalone)
+  manifest: model-audit 0.6.1 (standalone)
   registrations: 0 tool(s), 1 hook(s)
 ```
 
@@ -332,13 +332,15 @@ calls: (2708, 1790748617.796811)
 
 1. 仪表盘左侧导航 **Analytics 之后**有「**Model Audit**」，点开不报错；
 2. 顶部汇总卡有数字（近 N 天调用 / 一致 / 已认可 / 不匹配 / 新路由 / 体证不同 / 仅体证 / 无自证 / 无信号）；除「近 N 天调用」外，其余各卡之和 = 该数；
-3. 明细表有行：时间 / 会话标题 / provider / alias / 上游 model / 端点 / 状态 / 耗时；
+3. 明细表有行：时间 / 会话（标题 + 会话 id·profile 第二行）/ provider（+端点第二行）/ 请求 alias / 上游 model（体证层带 body 第二行）/ 状态（彩色胶囊）/ 耗时（+finish 第二行）/ 操作；
 4. 刚发的那条消息出现在表里（顶部）；
 5. 任意一条 `⚠️新路由` / `❌不匹配` 的行点「**认可**」→ 变绿 `🟢已认可`，且不再出现在"只看异常"里；
    「认可管理」页能删掉它并**恢复原判定**；
 6. 切「分组统计」：维度下拉（上游 model / alias / provider / 端点 / profile / 状态）切换正常，异常多的排最前；
 7. 主题切换（调色板）后页面配色跟随，无写死颜色；
 8. 浏览器 F12 控制台无红色报错，`/api/plugins/model-audit/*` 请求全 200。
+9. 切「性能」：provider 卡片显示「最近一次请求 alias」+ 首字 P50/P95 + 总时长 + 平均输出 + **超载/错误 N 次（错误率 x%）**；
+   明细表有 tok/s 与 finish 分布；切 24h / 7d / 30d 与分组维度会重新取数；`/perf` 失败时显示「性能数据加载失败」，**不能**显示成「该时间窗内没有调用」。
 
 上面都对 = 验收通过。任何一条不对 → 查 §6。
 
@@ -367,7 +369,7 @@ calls: (2708, 1790748617.796811)
 
 ```bash
 HH="$(dirname "$(hermes config path)")"
-hermes plugins list                        # ① 插件被发现且 enabled，Version 0.4.2
+hermes plugins list                        # ① 插件被发现且 enabled，Version 0.6.1
 hermes plugins doctor model-audit          # ② manifest + registrations（§5.2 读法）
 grep -h "Mounted plugin API routes: /api/plugins/model-audit/" "$HH"/logs/*.log | tail -1   # ③ 后端挂载
 # ④ 采集：§5.4 的只读查库（patch_ok=1 + calls 增长）
@@ -414,16 +416,16 @@ rm -rf "$HH/plugins/model-audit"
 
 | 文件 | 字节 | sha256 |
 |---|---|---|
-| `plugin.yaml` | 976 | `ca92ff751932760e13262bd12132aabd37237b8eee9fe0f7e6242fb379845af6` |
-| `__init__.py` | 10413 | `58ecf0f6681adb140bcef56be074760bb591d2ab0cbb0c1bfa18a81eb2578e8d` |
-| `model_audit_core.py` | 45885 | `5c23a49f105f5204a6a06056fb1f50ff6aa2a15d18b8228e1289535db658a4d8` |
-| `dashboard/manifest.json` | 333 | `55332deb6834b38d2bb83887e2d700d49ef2cc246aed9c866d27df3e23137031` |
-| `dashboard/plugin_api.py` | 9331 | `cffd01817950e7d3839d4e36846799833ade2145753f8ce66fef812568e4beb3` |
-| `dashboard/dist/index.js` | 32745 | `5a3a169e2704904ad020db49eca62325ea1c51e5dde58fc1870ab5875795a365` |
-| `tests/test_audit_core.py` | 38462 | `6f29963243293fdef95674145fff8080f17595815996985febadfde0211f8ae3` |
-| `tests/test_agent_half.py` | 5974 | `a754eaf4f1ddb12a362aabd6cafe930ea51ea35fc5609173b9407f4c9e91c31e` |
-| `tests/test_plugin_api.py` | 14517 | `9331f246e15a808e5b2ce92909c39853af72fbd07d6b97e038230c1c6fc236f3` |
-| `tests/smoke.mjs` | 15732 | `fefb288e341cbd1db69200da2783f590067f75d251d32e0bb5d879d65a333ea1` |
+| `plugin.yaml` | 976 | `243eb487e5645f11d8df6206cd68afb8425312512877383056345d310d98335c` |
+| `__init__.py` | 11195 | `12d33472ae0cbe19ed217256a9302a70d7a3016dd79aeef198b5eed97a86ffd1` |
+| `model_audit_core.py` | 55856 | `83cd0e63cfd9e7f6284c1ace29349ac515552e51f0547a10ade012ad796edc60` |
+| `dashboard/manifest.json` | 369 | `6aab2206298f766d1c65023a0acacd9412a87322e12b696e68d5fb5002f0cc4a` |
+| `dashboard/plugin_api.py` | 10974 | `ce5b01ccd0237877573efb98e6619cc255eb5731a113b0e01fb513d46c5ac523` |
+| `dashboard/dist/index.js` | 45297 | `430250509163d106dc93440c3fc3ef61e4451053424bab60a24f9e644d626a85` |
+| `tests/test_audit_core.py` | 43111 | `79551cc397184e9b8fd72ad13363108ed51e8c27fe6e7915493b5b04f76cd607` |
+| `tests/test_agent_half.py` | 6565 | `6b40bd5129dc7ab66d0370403069dc39123f4baa6619979f3c83da49758c4269` |
+| `tests/test_plugin_api.py` | 15676 | `cbb6d188801bab19635297e9d3d342b2173644ea9b4b7d37439894d7b9d2aac7` |
+| `tests/smoke.mjs` | 18730 | `cc8fb56f29a59e2fa1485d13fe7534193cb20ee6457814cc2402ef983b308dd3` |
 
 自查（可选）：
 

@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import importlib.util
 import sys
+import time
 from pathlib import Path
 from typing import Any, Dict, Optional
 
@@ -131,6 +132,40 @@ async def summary(days: int = Query(7), profile: Optional[str] = Query(None),
     out = await asyncio.to_thread(core.summarize, db, days=days, profile=profile, group_by=group_by)
     out["initialized"] = True
     return out
+
+
+_PERF_CACHE: Dict[tuple, tuple] = {}      # key -> (ts, payload)；60s TTL
+_PERF_TTL = 60.0
+
+
+@router.get("/perf")
+async def perf(days: int = Query(7), hours: Optional[int] = Query(None),
+               group: str = Query("provider_model"),
+               profile: Optional[str] = Query(None)) -> Dict[str, Any]:
+    """性能聚合：provider / provider+model / 端点 / profile 的 TTFT、时长、吞吐、慢调用。"""
+    _check_range("days", days, 1, 3650)
+    if hours is not None:
+        _check_range("hours", hours, 1, 720)
+    profile = _check_text("profile", profile)
+    if group not in core.PERF_GROUPS:
+        raise HTTPException(status_code=400,
+                            detail="group must be one of: " + ", ".join(core.PERF_GROUPS))
+    db = _db_if_ready()
+    if db is None:
+        return {"window": {"days": days if not hours else None, "hours": hours, "calls": 0,
+                           "since": None, "truncated": False},
+                "group": group, "groups": [], "current": [], "initialized": False,
+                "cached": False}
+    key = (str(db), days, hours, group, profile)
+    hit = _PERF_CACHE.get(key)
+    if hit and time.time() - hit[0] < _PERF_TTL:
+        return {**hit[1], "initialized": True, "cached": True}
+    out = await asyncio.to_thread(core.perf_summary, db, days=days, hours=hours,
+                                  group=group, profile=profile)
+    if len(_PERF_CACHE) > 64:
+        _PERF_CACHE.clear()               # 键含 profile 字符串，封个顶防无限长
+    _PERF_CACHE[key] = (time.time(), out)
+    return {**out, "initialized": True, "cached": False}
 
 
 def _db_ready() -> Path:

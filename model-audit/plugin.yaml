@@ -1,5 +1,5 @@
 name: model-audit
-version: 0.4.2
+version: 0.6.1
 description: "模型对账：逐次记录请求 alias 与上游实际返回的 model / 路由端点；dashboard 页面比对 + 认可绿标 + 手动清理（防上游掉包）。结构性无自证的 provider（如 commandcode / opencode-go）单列「◌ 无自证」，可追溯 trace id。"
 author: user
 kind: standalone

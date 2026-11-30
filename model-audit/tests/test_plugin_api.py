@@ -201,11 +201,31 @@ check("认可：provider 留空 = 任意（另一条）", r.status_code == 200, 
 for a in client.get("/api/plugins/model-audit/approvals").json()["approvals"]:
     client.delete(f"/api/plugins/model-audit/approvals/{a['id']}")
 
+# --- 性能聚合（路由挂 prefix，必须写全路径） ---
+P = "/api/plugins/model-audit/perf"
+r = client.get(P, params={"days": 7, "group": "provider_model"})
+check("性能：/perf 200", r.status_code == 200, r.status_code)
+perf_body = r.json()
+check("性能：有 window/groups/current",
+      {"window", "groups", "current"} <= set(perf_body), sorted(perf_body))
+check("性能：有 errors 块（超载/限流）",
+      isinstance(perf_body.get("errors"), dict) and "by_status" in perf_body["errors"],
+      perf_body.get("errors"))
+check("性能：默认分组 provider_model", perf_body.get("group") == "provider_model",
+      perf_body.get("group"))
+check("性能：至少有 1 组", len(perf_body.get("groups") or []) >= 1,
+      str(perf_body.get("groups"))[:200])
+check("性能：非法 group → 400", client.get(P, params={"group": "nope"}).status_code == 400)
+check("性能：days 越界 → 400", client.get(P, params={"days": 0}).status_code == 400)
+r = client.get(P, params={"hours": 1, "group": "provider"})
+check("性能：hours 参数可用",
+      r.status_code == 200 and r.json()["window"]["hours"] == 1, r.status_code)
+
 # --- 回归（0.3.0 客户端语义）：全新库 → 读接口 200 + 空结果 + initialized=false；后端半**不建库**；写接口 503 ---
 fresh = Path(tempfile.mkdtemp(prefix="ma-api-fresh-"))
 os.environ["MODEL_AUDIT_DB"] = str(fresh / "model_audit.db")          # 故意不存在
 os.environ["MODEL_AUDIT_STATE_DB"] = str(fresh / "no-state.db")
-for ep in ("/rows", "/summary", "/approvals", "/settings"):
+for ep in ("/rows", "/summary", "/perf", "/approvals", "/settings"):
     r = client.get(f"/api/plugins/model-audit{ep}")
     check(f"回归：全新库 GET {ep} → 200 且 initialized=false",
           r.status_code == 200 and r.json().get("initialized") is False, f"{r.status_code} {r.text[:110]}")
