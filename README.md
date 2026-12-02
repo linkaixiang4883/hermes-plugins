@@ -19,7 +19,7 @@
 | [`agnes-image`](agnes-image/) | 生成后端 | 文生图 / 图生图 / 多图合成，国际站 `agnes-image` + 国内站 `agnes-cn-image` | 是 | `1.2.2` |
 | [`agnes-video`](agnes-video/) | 生成后端 | 文生视频 / 图生视频 / 关键帧动画，异步任务 + 轮询；`agnes-video-2.5` / `2.5-flash` | 是 | `1.3.2` |
 | [`opendesign`](opendesign/) | 模型 provider | OpenDesign Cloud 套餐网关（`amr-link.open-design.ai/v1`）；chat completions 主路径，上下文 / 输出 / 图片模态取自 `/v1/models` | 是 | `0.3.2` |
-| [`user-todo`](user-todo/) | 桌面面板 + 仪表盘页 | **面向人**的待办清单：agent 把需要你拍板/动手的事项记进来，桌面停靠面板与仪表盘页都能增删改，新建时可用下拉挑归属项目；每条带会话、项目。REST 接口见 [`user-todo/API.md`](user-todo/API.md) | 否 | `0.3.1` |
+| [`user-todo`](user-todo/) | 桌面侧栏页 + 停靠面板 + 仪表盘页 | **面向人**的待办清单：agent 把需要你拍板/动手的事项记进来，桌面侧栏「待办」（一键唤出右侧面板）、停靠面板与仪表盘页都能增删改，新建时可用下拉挑归属项目；每条带会话、项目。REST 接口见 [`user-todo/API.md`](user-todo/API.md) | 否 | `0.4.0` |
 
 `requires_hermes`：前 5 个 **≥ 0.21.6**，`opendesign` 与 `user-todo` **≥ 0.23.1**。版本真源是各插件 `plugin.yaml` 的 `version`。
 
