@@ -5,7 +5,7 @@
 ![docs](https://img.shields.io/badge/%E6%AF%8F%E6%8F%92%E4%BB%B6-AGENT--INSTALL%20%2B%20CHANGELOG-3fb950?style=flat-square)
 
 > 七个自建 [Hermes Agent](https://github.com/NousResearch/hermes-agent) 插件：一个模型对账台、一个套餐用量芯片、一个给**人**用的待办清单、Agnes AI 的文本 / 图像 / 视频，以及 OpenDesign Cloud 网关。
-> 一仓多插件，**每个都能单独装**，互不依赖。
+> 一个入口仓 + 7 个独立公开仓库；**每个插件都能单独装**，互不依赖。仓库根就是插件，推荐从独立仓库安装。
 
 [插件一览](#插件一览) • [快速开始](#快速开始) • [配置](#配置) • [通过-agent-安装](#通过-agent-安装) • [更新与卸载](#更新与卸载) • [已知限制](#已知限制) • [安全边界](#安全边界) • [故障排查](#故障排查) • [项目结构](#项目结构)
 
@@ -13,15 +13,17 @@
 
 | 插件 | 类型 | 一句话 | 需要 key | 版本 |
 |---|---|---|---|---|
-| [`model-audit`](model-audit/) | 仪表盘页 | 逐次记录「请求 alias → 上游实际 model / 端点」，对账掉包、降级、换路由；四视图（对账 / 分组 / 性能 / 认可管理）；性能视图看首字 / 时长 / 吞吐 + 超载 / 错误率 | 否 | `0.6.1` |
-| [`opencode-go-usage`](opencode-go-usage/) | 桌面状态栏 | OpenCode Go / Command Code GOAT 的 5h / 周 / 月用量，只在使用这两家模型时出现 | 是 | `1.2.2` |
-| [`agnes`](agnes/) | 模型 provider | 国际站 `agnes` + 国内站 `agnes-cn`；`agnes-3.0-flash` / `agnes-2.5-flash`（512K，免费）与 `agnes-2.5-pro`（1M，reasoning） | 是 | `1.1.0` |
-| [`agnes-image`](agnes-image/) | 生成后端 | 文生图 / 图生图 / 多图合成，国际站 `agnes-image` + 国内站 `agnes-cn-image` | 是 | `1.2.2` |
-| [`agnes-video`](agnes-video/) | 生成后端 | 文生视频 / 图生视频 / 关键帧动画，异步任务 + 轮询；`agnes-video-2.5` / `2.5-flash` | 是 | `1.3.2` |
-| [`opendesign`](opendesign/) | 模型 provider | OpenDesign Cloud 套餐网关（`amr-link.open-design.ai/v1`）；chat completions 主路径，上下文 / 输出 / 图片模态取自 `/v1/models` | 是 | `0.3.2` |
-| [`user-todo`](user-todo/) | 桌面侧栏页 + 停靠面板 + 仪表盘页 | **面向人**的待办清单：agent 把需要你拍板/动手的事项记进来，桌面侧栏「待办」（一键唤出右侧面板）、停靠面板与仪表盘页都能增删改，新建时可用下拉挑归属项目；每条带会话、项目。REST 接口见 [`user-todo/API.md`](user-todo/API.md) | 否 | `0.4.0` |
+| [`model-audit`](https://github.com/linkaixiang4883/model-audit) | 仪表盘页 | 逐次记录「请求 alias → 上游实际 model / 端点」，对账掉包、降级、换路由；四视图（对账 / 分组 / 性能 / 认可管理）；性能视图看首字 / 时长 / 吞吐 + 超载 / 错误率 | 否 | `0.6.1` |
+| [`opencode-go-usage`](https://github.com/linkaixiang4883/opencode-go-usage) | 桌面状态栏 | OpenCode Go / Command Code GOAT 的 5h / 周 / 月用量，只在使用这两家模型时出现 | 是 | `1.2.2` |
+| [`agnes`](https://github.com/linkaixiang4883/agnes) | 模型 provider | 国际站 `agnes` + 国内站 `agnes-cn`；`agnes-3.0-flash` / `agnes-2.5-flash`（512K，免费）与 `agnes-2.5-pro`（1M，reasoning） | 是 | `1.1.0` |
+| [`agnes-image`](https://github.com/linkaixiang4883/agnes-image) | 生成后端 | 文生图 / 图生图 / 多图合成，国际站 `agnes-image` + 国内站 `agnes-cn-image` | 是 | `1.2.2` |
+| [`agnes-video`](https://github.com/linkaixiang4883/agnes-video) | 生成后端 | 文生视频 / 图生视频 / 关键帧动画，异步任务 + 轮询；`agnes-video-2.5` / `2.5-flash` | 是 | `1.3.2` |
+| [`opendesign`](https://github.com/linkaixiang4883/opendesign) | 模型 provider | OpenDesign Cloud 套餐网关（`amr-link.open-design.ai/v1`）；chat completions 主路径，上下文 / 输出 / 图片模态取自 `/v1/models` | 是 | `0.3.2` |
+| [`user-todo`](https://github.com/linkaixiang4883/user-todo) | 桌面侧栏页 + 停靠面板 + 仪表盘页 | **面向人**的待办清单：agent 把需要你拍板/动手的事项记进来，桌面侧栏「待办」（一键唤出右侧面板）、停靠面板与仪表盘页都能增删改，新建时可用下拉挑归属项目；每条带会话、项目。REST 接口见 [`user-todo/API.md`](https://github.com/linkaixiang4883/user-todo/blob/main/API.md) | 否 | `0.4.0` |
 
 `requires_hermes`：前 5 个 **≥ 0.21.6**，`opendesign` 与 `user-todo` **≥ 0.23.1**。版本真源是各插件 `plugin.yaml` 的 `version`。
+
+> 上表链接指向每个插件的独立公开仓库；安装说明、验收与变更分别在各自仓库的 `AGENT-INSTALL.md`、`CHANGELOG.md`。本仓的 `<插件>/` 目录是 Git 子模块，钉各独立仓库 `main` 的发布提交；日常开发在独立仓库的本地 clone。克隆本仓要带 `--recurse-submodules`（或 `git submodule update --init`）；安装请用独立仓库 URL，不要从本仓子目录安装。
 
 > [!NOTE]
 > 三个 agnes 插件各自注册**两个 provider**（国际站 + 国内站），所以在选择器里是**两个并列条目**。
@@ -37,19 +39,19 @@
 
 ```bash
 # 两个工具
-hermes plugins install linkaixiang4883/hermes-plugins/model-audit --enable
-hermes plugins install linkaixiang4883/hermes-plugins/opencode-go-usage --enable
+hermes plugins install linkaixiang4883/model-audit --enable
+hermes plugins install linkaixiang4883/opencode-go-usage --enable
 
 # Agnes 三件套（需要 key，见「配置」）
-hermes plugins install linkaixiang4883/hermes-plugins/agnes --enable
-hermes plugins install linkaixiang4883/hermes-plugins/agnes-image --enable
-hermes plugins install linkaixiang4883/hermes-plugins/agnes-video --enable
+hermes plugins install linkaixiang4883/agnes --enable
+hermes plugins install linkaixiang4883/agnes-image --enable
+hermes plugins install linkaixiang4883/agnes-video --enable
 
 # OpenDesign Cloud
-hermes plugins install linkaixiang4883/hermes-plugins/opendesign --enable
+hermes plugins install linkaixiang4883/opendesign --enable
 
 # 用户待办（桌面面板 + 仪表盘页）
-hermes plugins install linkaixiang4883/hermes-plugins/user-todo --enable
+hermes plugins install linkaixiang4883/user-todo --enable
 ```
 
 > [!WARNING]
@@ -65,8 +67,8 @@ hermes plugins install linkaixiang4883/hermes-plugins/user-todo --enable
 > （如 `hermes -z "只回复：连接成功" --provider opendesign -m deepseek-v4.1-flash`）。
 
 > [!TIP]
-> **从本地源码装**（仓库已 clone，在仓库根执行）：`hermes plugins install "file://$PWD#model-audit" --enable`
-> （Windows 用 `file://C:/path/to/hermes-plugins#model-audit`，`file://` 必须两斜杠）。
+> **从本地源码装**（仓库已 clone，在仓库根执行）：`hermes plugins install "file://$PWD" --enable`
+> （Windows 用 `file://C:/path/to/<插件名>`，`file://` 必须两斜杠；根目录就是插件，不要再带子目录）。
 > **完全离线**：把插件目录复制到 `<HERMES_HOME>/plugins/<插件名>/`，再 `hermes plugins enable <插件名>` ——
 > 这样装的没有装源记录，之后 `update` 会拒绝它（想能更新就用 `install`）。
 
@@ -101,7 +103,7 @@ hermes plugins install linkaixiang4883/hermes-plugins/user-todo --enable
 不想自己敲命令？把下面这句**整句复制**给任意 Hermes Agent，它会照该插件的 `AGENT-INSTALL.md` 走完全流程：
 
 ```text
-装 https://github.com/linkaixiang4883/hermes-plugins 里的 <插件名> 子目录：按该目录下的 AGENT-INSTALL.md 做，
+装 https://github.com/linkaixiang4883/<插件名>（独立仓库根就是插件）：按仓库里的 AGENT-INSTALL.md 做，
 装完重启承载进程，并把 hermes plugins doctor <插件名> 的真实输出贴给我。
 ```
 
@@ -120,9 +122,7 @@ hermes plugins remove <插件名>     # 连目录一起删
 （`agnes` / `agnes-cn` / `agnes-image` / `agnes-cn-image` / `agnes-video` / `agnes-cn-video` / `opendesign`）。
 
 > [!NOTE]
-> **`hermes plugins check-updates` 看不到本仓库插件的版本号**：一个仓库放多个插件时是「子目录安装」，
-> 装出来的目录**没有 `.git`** —— 该命令会把它列成 `drift` / `unknown`（备注 `provenance drift … reinstall from the recorded source`）。
-> 这是布局后果、不是坏了：`update` 仍可用（按记录的源重新克隆），只是 `plugins.auto_apply` 不会自动更新它们。
+> **独立仓库根安装会保留 `.git`，`check-updates` 可直接比较版本。** 旧的一仓多插件「子目录安装」目录里没有 `.git`，才会被列成 `drift` / `unknown`；那种安装 `update` 仍可用（按记录的源重新克隆），但建议改用独立仓库。
 
 > [!WARNING]
 > **`--ref` 装出来是 pinned 安装**：`hermes plugins update` 会拒绝它（提示改用 `install --force --ref <新 40 位 SHA>`）。
@@ -138,7 +138,7 @@ hermes plugins remove <插件名>     # 连目录一起删
 ```bash
 hermes plugins remove <插件名>        # 必做：旧目录还在时 install 会回 already exists；
                                      # 分类目录下的旧装不删会被再装一份，同名 provider 重复注册
-hermes plugins install linkaixiang4883/hermes-plugins/<插件名> --enable
+hermes plugins install linkaixiang4883/<插件名> --enable
 ```
 
 ## 已知限制
@@ -177,6 +177,8 @@ hermes plugins install linkaixiang4883/hermes-plugins/<插件名> --enable
 
 ## 项目结构
 
+> 下面是初始化子模块后的结构；`<插件>/` 在主仓索引里是 gitlink，克隆主仓要带 `--recurse-submodules`。
+
 ```text
 hermes-plugins/
 ├── model-audit/         # 仪表盘页 + 采集钩子 + SQLite 对账库
@@ -193,4 +195,4 @@ hermes-plugins/
 
 ---
 
-内部 / 自用分享，暂未附开源许可证；如需对外分发，请先补 `LICENSE`。
+仓库是公开的，但暂未附开源许可证；如需复用或再分发，请先补 `LICENSE`。

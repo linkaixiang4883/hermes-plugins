@@ -1,0 +1,28 @@
+[submodule "model-audit"]
+	path = model-audit
+	url = https://github.com/linkaixiang4883/model-audit.git
+	branch = main
+[submodule "opencode-go-usage"]
+	path = opencode-go-usage
+	url = https://github.com/linkaixiang4883/opencode-go-usage.git
+	branch = main
+[submodule "agnes"]
+	path = agnes
+	url = https://github.com/linkaixiang4883/agnes.git
+	branch = main
+[submodule "agnes-image"]
+	path = agnes-image
+	url = https://github.com/linkaixiang4883/agnes-image.git
+	branch = main
+[submodule "agnes-video"]
+	path = agnes-video
+	url = https://github.com/linkaixiang4883/agnes-video.git
+	branch = main
+[submodule "opendesign"]
+	path = opendesign
+	url = https://github.com/linkaixiang4883/opendesign.git
+	branch = main
+[submodule "user-todo"]
+	path = user-todo
+	url = https://github.com/linkaixiang4883/user-todo.git
+	branch = main

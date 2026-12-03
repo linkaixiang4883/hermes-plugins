@@ -5,14 +5,22 @@
 /*
 !/.gitignore
 !/.gitattributes
+!/.gitmodules
 !/README.md
 
+!/model-audit
 !/model-audit/
+!/opencode-go-usage
 !/opencode-go-usage/
+!/agnes
 !/agnes/
+!/agnes-image
 !/agnes-image/
+!/agnes-video
 !/agnes-video/
+!/opendesign
 !/opendesign/
+!/user-todo
 !/user-todo/
 
 # 注：插件目录一律顶层，目录名 = plugin.yaml 的 name。
