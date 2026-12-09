@@ -13,13 +13,13 @@
 
 | 插件 | 类型 | 一句话 | 需要 key | 版本 |
 |---|---|---|---|---|
-| [`model-audit`](https://github.com/linkaixiang4883/model-audit) | 仪表盘页 + 桌面 rail 页 | 逐次记录「请求 alias → 上游实际 model / 端点」，对账掉包、降级、换路由；四视图（对账 / 分组 / 性能 / 认可管理）；桌面页含 TTFT / 总耗时 p50/p95 竖向柱状图 | 否 | `0.7.2` |
-| [`opencode-go-usage`](https://github.com/linkaixiang4883/opencode-go-usage) | 桌面状态栏芯片 | OpenCode Go / Command Code GOAT 的 5h / 周 / 月用量；只在使用这两家模型时出现，不占 rail 页面 | 是 | `1.3.1` |
-| [`agnes`](https://github.com/linkaixiang4883/agnes) | 模型 provider | 国际站 `agnes` + 国内站 `agnes-cn`；`agnes-3.0-flash` / `agnes-2.5-flash`（512K，免费）与 `agnes-2.5-pro`（1M，reasoning） | 是 | `1.1.1` |
-| [`agnes-image`](https://github.com/linkaixiang4883/agnes-image) | 生成后端 | 文生图 / 图生图 / 多图合成，国际站 `agnes-image` + 国内站 `agnes-cn-image` | 是 | `1.2.2` |
-| [`agnes-video`](https://github.com/linkaixiang4883/agnes-video) | 生成后端 | 文生视频 / 图生视频 / 关键帧动画，异步任务 + 轮询；`agnes-video-2.5` / `2.5-flash` | 是 | `1.3.2` |
-| [`opendesign`](https://github.com/linkaixiang4883/opendesign) | 模型 provider | OpenDesign Cloud 套餐网关（`amr-link.open-design.ai/v1`）；chat completions 主路径，上下文 / 输出 / 图片模态取自 `/v1/models` | 是 | `0.3.2` |
-| [`user-todo`](https://github.com/linkaixiang4883/user-todo) | 桌面侧栏页 + 停靠面板 + 仪表盘页 | **面向人**的待办清单：agent 把需要你拍板/动手的事项记进来，桌面侧栏「待办」（一键唤出右侧面板）、停靠面板与仪表盘页都能增删改，新建时可用下拉挑归属项目；每条带会话、项目。REST 接口见 [`user-todo/API.md`](https://github.com/linkaixiang4883/user-todo/blob/main/API.md) | 否 | `0.4.2` |
+| [`model-audit`](https://github.com/linkaixiang4883/model-audit) | 仪表盘页 + 桌面 rail 页 | 逐次记录「请求 alias → 上游实际 model / 端点」，对账掉包、降级、换路由；四视图（对账 / 分组 / 性能 / 认可管理）；桌面页含 TTFT / 总耗时 p50/p95 竖向柱状图 | 否 | `0.7.3` |
+| [`opencode-go-usage`](https://github.com/linkaixiang4883/opencode-go-usage) | 桌面状态栏芯片 | OpenCode Go / Command Code GOAT 的 5h / 周 / 月用量；只在使用这两家模型时出现，不占 rail 页面 | 是 | `1.3.2` |
+| [`agnes`](https://github.com/linkaixiang4883/agnes) | 模型 provider | 国际站 `agnes` + 国内站 `agnes-cn`；`agnes-3.0-flash` / `agnes-2.5-flash`（512K，免费）与 `agnes-2.5-pro`（1M，reasoning） | 是 | `1.1.2` |
+| [`agnes-image`](https://github.com/linkaixiang4883/agnes-image) | 生成后端 | 文生图 / 图生图 / 多图合成，国际站 `agnes-image` + 国内站 `agnes-cn-image` | 是 | `1.2.3` |
+| [`agnes-video`](https://github.com/linkaixiang4883/agnes-video) | 生成后端 | 文生视频 / 图生视频 / 关键帧动画，异步任务 + 轮询；`agnes-video-2.5` / `2.5-flash` | 是 | `1.3.3` |
+| [`opendesign`](https://github.com/linkaixiang4883/opendesign) | 模型 provider | OpenDesign Cloud 套餐网关（`amr-link.open-design.ai/v1`）；chat completions 主路径，上下文 / 输出 / 图片模态取自 `/v1/models` | 是 | `0.3.3` |
+| [`user-todo`](https://github.com/linkaixiang4883/user-todo) | 桌面侧栏页 + 停靠面板 + 仪表盘页 | **面向人**的待办清单：agent 把需要你拍板/动手的事项记进来，桌面侧栏「待办」（一键唤出右侧面板）、停靠面板与仪表盘页都能增删改，新建时可用下拉挑归属项目；每条带会话、项目。REST 接口见 [`user-todo/API.md`](https://github.com/linkaixiang4883/user-todo/blob/main/API.md) | 否 | `0.4.3` |
 
 `requires_hermes`：4 个 **≥ 0.21.6**；`agnes`、`opendesign`、`user-todo` **≥ 0.23.1**。版本真源是各插件 `plugin.yaml` 的 `version`。
 
@@ -160,7 +160,7 @@ hermes plugins install linkaixiang4883/<插件名> --enable
 - 凭据：模型 provider 由 Hermes 框架按 `env_vars` 解析；图像 / 视频后端走 `agent.secret_scope.get_secret()`
   （多 profile 下不会串）；`opencode-go-usage` 只把池里的 key 发给对应厂商的用量端点。key 不打印、不落盘、不进日志。
 - 都不修改 Hermes 源码文件：`model-audit` 只在运行时内存里包一层 **fail-open** 的采集钩子（装不上就降级为「无信号」）。
-- **已知债**：`model-audit` 与 `agnes` 会 import 私有核心符号，`hermes plugins validate` 会打印 `⚠ private core imports`
+- **已知债**：`model-audit` 仍会 import 私有核心符号，`hermes plugins validate` 会打印 `⚠ private core imports`；`agnes` 1.1.1 已迁公开面，不应再有该警告。
   （结论仍是 `Validation passed`）—— 代价是核心一改就可能失效；`opendesign` / `agnes-image` / `agnes-video` 无此警告。
 
 ## 故障排查
@@ -172,7 +172,7 @@ hermes plugins install linkaixiang4883/<插件名> --enable
 | 桌面芯片不显示 | 是否正在用这两家的套餐模型（门控命中才注册芯片） |
 | 模型 / 图像 / 视频选不到 | `hermes model` / `hermes tools` 里有没有；视频还要 `hermes tools enable video_gen` |
 | 芯片显示 `Go —` / `GOAT —` | 凭证池与 `.env` 里都没有对应 key |
-| `validate` 打 `⚠ private core imports` | 已知债，见「安全边界」，不是装坏 |
+| `validate` 打 `⚠ private core imports` | `model-audit` 已知债，见「安全边界」，不是装坏；若 `agnes` 仍报，说明装的是 1.1.0 及以前 |
 | 版本对不上 | `plugin.yaml`（真源）↔ `dashboard/manifest.json` ↔ `openapi.yaml` 的 `info.version`（有接口契约的）↔ 本表 ↔ `AGENT-INSTALL.md` 期望值 ↔ `CHANGELOG.md` |
 
 ## 项目结构
