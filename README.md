@@ -13,7 +13,7 @@
 
 | 插件 | 类型 | 一句话 | 需要 key | 版本 |
 |---|---|---|---|---|
-| [`model-audit`](https://github.com/linkaixiang4883/model-audit) | 仪表盘页 + 桌面 rail 页 | 逐次记录「请求 alias → 上游实际 model / 端点」，对账掉包、降级、换路由；四视图（对账 / 分组 / 性能 / 认可管理）；性能视图看首字 / 时长 / 吞吐 + 超载 / 错误率 | 否 | `0.7.0` |
+| [`model-audit`](https://github.com/linkaixiang4883/model-audit) | 仪表盘页 + 桌面 rail 页 | 逐次记录「请求 alias → 上游实际 model / 端点」，对账掉包、降级、换路由；四视图（对账 / 分组 / 性能 / 认可管理）；桌面页含 TTFT / 总耗时 p50/p95 时间对照图 | 否 | `0.7.1` |
 | [`opencode-go-usage`](https://github.com/linkaixiang4883/opencode-go-usage) | 桌面状态栏芯片 | OpenCode Go / Command Code GOAT 的 5h / 周 / 月用量；只在使用这两家模型时出现，不占 rail 页面 | 是 | `1.3.1` |
 | [`agnes`](https://github.com/linkaixiang4883/agnes) | 模型 provider | 国际站 `agnes` + 国内站 `agnes-cn`；`agnes-3.0-flash` / `agnes-2.5-flash`（512K，免费）与 `agnes-2.5-pro`（1M，reasoning） | 是 | `1.1.1` |
 | [`agnes-image`](https://github.com/linkaixiang4883/agnes-image) | 生成后端 | 文生图 / 图生图 / 多图合成，国际站 `agnes-image` + 国内站 `agnes-cn-image` | 是 | `1.2.2` |
