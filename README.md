@@ -14,7 +14,7 @@
 | 插件 | 类型 | 一句话 | 需要 key | 版本 |
 |---|---|---|---|---|
 | [`model-audit`](https://github.com/linkaixiang4883/model-audit) | 仪表盘页 + 桌面 rail 页 | 逐次记录「请求 alias → 上游实际 model / 端点」，对账掉包、降级、换路由；四视图（对账 / 分组 / 性能 / 认可管理）；桌面页含 TTFT / 总耗时 p50/p95 竖向柱状图 | 否 | `0.7.4` |
-| [`opencode-go-usage`](https://github.com/linkaixiang4883/opencode-go-usage) | 桌面状态栏芯片 | OpenCode Go / Command Code GOAT 的 5h / 周 / 月用量；只在使用这两家模型时出现，不占 rail 页面 | 是 | `1.3.3` |
+| [`opencode-go-usage`](https://github.com/linkaixiang4883/opencode-go-usage) | 桌面状态栏芯片 | OpenCode Go / Command Code GOAT / OpenDesign 的套餐用量（5h / 周 / 月或 5h / 7d）；只在使用这三家模型时出现，不占 rail 页面；OpenDesign 未登录时芯片显示「需登录」，面板点「登录 OpenDesign」走设备码登录 | 是 | `1.4.0` |
 | [`agnes`](https://github.com/linkaixiang4883/agnes) | 模型 provider | 国际站 `agnes` + 国内站 `agnes-cn`；`agnes-3.0-flash` / `agnes-2.5-flash`（512K，免费）与 `agnes-2.5-pro`（1M，reasoning） | 是 | `1.1.3` |
 | [`agnes-image`](https://github.com/linkaixiang4883/agnes-image) | 生成后端 | 文生图 / 图生图 / 多图合成，国际站 `agnes-image` + 国内站 `agnes-cn-image` | 是 | `1.2.4` |
 | [`agnes-video`](https://github.com/linkaixiang4883/agnes-video) | 生成后端 | 文生视频 / 图生视频 / 关键帧动画，异步任务 + 轮询；`agnes-video-2.5` / `2.5-flash` | 是 | `1.3.4` |
@@ -83,6 +83,7 @@ hermes plugins install linkaixiang4883/user-todo --enable
 | `OPENDESIGN_API_KEY` | `opendesign` | `sk-amr-` 开头的**运行时** key，不是控制台 cookie |
 | `OPENCODE_GO_API_KEY` | `opencode-go-usage` | 或 `hermes auth add opencode-go` |
 | `COMMANDCODE_API_KEY` | 同上（GOAT） | 别名 `COMMAND_CODE_API_KEY` |
+| `OPENDESIGN_CONTROL_KEY` | `opencode-go-usage`（OpenDesign） | 设备码登录后由插件后端写入 `.env` 的一行（账号级 controlKey，兼容 `VELA_CONTROL_KEY`）；模型 key `OPENDESIGN_API_KEY` 读不到额度 |
 
 **图像 / 视频后端只认 `.env`**：它们的 provider id 不在凭据注册表里，`hermes auth add agnes-image` 会回 `Unknown provider`。
 
@@ -150,6 +151,7 @@ hermes plugins install linkaixiang4883/<插件名> --enable
 - **未登记模型不发 `reasoning_effort`**：网关上新增模型要等一次插件发布（写进静态表）才有档位，避免发错值 400。
 - **`opendesign` 不覆盖错误分类**：429 / 额度 / 鉴权全部交回 Hermes 内置策略（`rate_limit` → 原地重试 → 轮换凭据 → fallback）。
 - **`opencode-go-usage` 的 GOAT 月窗可能缺席**：`planId` 查不到套餐表或订阅接口失败时只显示 5h / 周；未开始的窗口没有重置倒计时。
+- **`opencode-go-usage` 的 OpenDesign 用量要每个 profile 各自登录**：controlKey 写进各自 `$HERMES_HOME/.env`；设备码 10 分钟有效，浏览器批准后回面板会自动刷新（面板需保持打开，或重开走 hydrate）。
 - **`user-todo` 的注入是快照**：系统提示里那份待办只在**新建会话 / 压缩边界**渲染；会话中途新增的条目不会自动出现，要 `user_todo list` 复核。
 
 ## 安全边界
@@ -159,6 +161,7 @@ hermes plugins install linkaixiang4883/<插件名> --enable
   **不含消息正文**；会话标题不落库 —— 渲染时只读 Hermes 的 `state.db` 当场取，取不到就空着。它不碰任何 key。
 - 凭据：模型 provider 由 Hermes 框架按 `env_vars` 解析；图像 / 视频后端走 `agent.secret_scope.get_secret()`
   （多 profile 下不会串）；`opencode-go-usage` 只把池里的 key 发给对应厂商的用量端点。key 不打印、不落盘、不进日志。
+  唯一落盘例外：OpenDesign 设备码登录获批后，插件后端经公开 API 把 `OPENDESIGN_CONTROL_KEY` 写进 `<HERMES_HOME>/.env` 一行（不写插件目录、不回显）。
 - 都不修改 Hermes 源码文件：`model-audit` 只在运行时内存里包一层 **fail-open** 的采集钩子（装不上就降级为「无信号」）。
 - **已知债**：`model-audit` 仍会 import 私有核心符号，`hermes plugins validate` 会打印 `⚠ private core imports`；`agnes` 1.1.1 已迁公开面，不应再有该警告。
   （结论仍是 `Validation passed`）—— 代价是核心一改就可能失效；`opendesign` / `agnes-image` / `agnes-video` 无此警告。
