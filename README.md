@@ -14,7 +14,7 @@
 | 插件 | 类型 | 一句话 | 需要 key | 版本 |
 |---|---|---|---|---|
 | [`model-audit`](https://github.com/linkaixiang4883/model-audit) | 仪表盘页 + 桌面 rail 页 | 逐次记录「请求 alias → 上游实际 model / 端点」，对账掉包、降级、换路由；四视图（对账 / 分组 / 性能 / 认可管理）；桌面页含 TTFT / 总耗时 p50/p95 竖向柱状图 | 否 | `0.7.4` |
-| [`opencode-go-usage`](https://github.com/linkaixiang4883/opencode-go-usage) | 桌面状态栏芯片 | OpenCode Go / Command Code GOAT / OpenDesign 的套餐用量（5h / 周 / 月或 5h / 7d）；只在使用这三家模型时出现，不占 rail 页面；OpenDesign 未登录时芯片显示「需登录」，面板点「登录 OpenDesign」走设备码登录 | 是 | `1.4.0` |
+| [`opencode-go-usage`](https://github.com/linkaixiang4883/opencode-go-usage) | 桌面状态栏芯片 | OpenCode Go / Command Code GOAT / OpenDesign 的套餐用量（5h / 周 / 月或 5h / 7d）；只在使用这三家模型时出现，不占 rail 页面；OpenDesign 未登录时芯片显示「需登录」，面板点「登录 OpenDesign」走设备码登录 | 是 | `1.4.1` |
 | [`agnes`](https://github.com/linkaixiang4883/agnes) | 模型 provider | 国际站 `agnes` + 国内站 `agnes-cn`；`agnes-3.0-flash` / `agnes-2.5-flash`（512K，免费）与 `agnes-2.5-pro`（1M，reasoning） | 是 | `1.1.3` |
 | [`agnes-image`](https://github.com/linkaixiang4883/agnes-image) | 生成后端 | 文生图 / 图生图 / 多图合成，国际站 `agnes-image` + 国内站 `agnes-cn-image` | 是 | `1.2.4` |
 | [`agnes-video`](https://github.com/linkaixiang4883/agnes-video) | 生成后端 | 文生视频 / 图生视频 / 关键帧动画，异步任务 + 轮询；`agnes-video-2.5` / `2.5-flash` | 是 | `1.3.4` |
