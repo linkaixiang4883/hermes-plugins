@@ -7,6 +7,7 @@
 !/.gitattributes
 !/.gitmodules
 !/README.md
+!/LICENSE
 
 !/model-audit
 !/model-audit/

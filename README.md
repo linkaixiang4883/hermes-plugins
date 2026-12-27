@@ -193,9 +193,9 @@ hermes-plugins/
 └── opendesign/          # 模型 provider：opendesign（chat completions）
 ```
 
-每个插件目录固定包含 `plugin.yaml`、`__init__.py`、`AGENT-INSTALL.md`、`CHANGELOG.md`；
+每个插件目录固定包含 `plugin.yaml`、`__init__.py`、`AGENT-INSTALL.md`、`CHANGELOG.md`、`LICENSE`；
 有界面的另有 `dashboard/`（仪表盘页 + 后端）或 `desktop/`（桌面 UI：状态栏芯片或停靠面板）。本仓**没有构建步骤**，源码即产物。
 
 ---
 
-仓库是公开的，但暂未附开源许可证；如需复用或再分发，请先补 `LICENSE`。
+仓库公开，采用 **MIT** 许可证；根目录的 `LICENSE` 与各插件仓库各自的 `LICENSE` 均适用。
