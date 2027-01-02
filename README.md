@@ -1,6 +1,6 @@
 # hermes-plugins
 
-[![Hermes](https://img.shields.io/badge/Hermes-%E2%89%A5%200.21.6%20%2F%200.23.1-6e56cf?style=flat-square)](https://github.com/NousResearch/hermes-agent)
+[![Hermes](https://img.shields.io/badge/Hermes-%E2%89%A5%201.1.0%20%2F%200.21.6%20%2F%200.23.1-6e56cf?style=flat-square)](https://github.com/NousResearch/hermes-agent)
 ![plugins](https://img.shields.io/badge/plugins-7-2f81f7?style=flat-square)
 ![docs](https://img.shields.io/badge/%E6%AF%8F%E6%8F%92%E4%BB%B6-AGENT--INSTALL%20%2B%20CHANGELOG-3fb950?style=flat-square)
 
@@ -13,7 +13,7 @@
 
 | 插件 | 类型 | 一句话 | 需要 key | 版本 |
 |---|---|---|---|---|
-| [`model-audit`](https://github.com/linkaixiang4883/model-audit) | 桌面 rail 页 + 设置页 | 逐次记录「请求 alias → 上游实际 model / 端点」，对账掉包、降级、换路由；桌面 `/model-audit` 页（24 小时 / 7 天 / 30 天窗口，含 TTFT / 总耗时 p50/p95 竖向柱状图 + 平均 tok/s）；桌面 Settings ▸ Plugins → 模型对账 可设保留天数 + 立即清理；仪表盘页面自 0.8.0 下线 | 否 | `0.10.0` |
+| [`model-audit`](https://github.com/linkaixiang4883/model-audit) | 桌面 rail 页 + 设置页 | 逐次记录「请求 alias → 响应返回 model」，按响应模型判同族/异族（SDK 无上游响应头）；桌面 `/model-audit` 页（24 小时 / 7 天 / 30 天窗口，含 TTFT / 总耗时 p50/p95 竖向柱状图 + 平均 tok/s）；桌面 Settings ▸ Plugins → 模型对账 可设保留天数 + 立即清理；仪表盘页面自 0.8.0 下线 | 否 | `0.11.0` |
 | [`opencode-go-usage`](https://github.com/linkaixiang4883/opencode-go-usage) | 桌面状态栏芯片 | OpenCode Go / Command Code GOAT / OpenDesign 的套餐用量（5h / 周 / 月或 5h / 7d）；只在使用这三家模型时出现，不占 rail 页面；OpenDesign 未登录时芯片显示「需登录」，面板点「登录 OpenDesign」走设备码登录 | 是 | `1.4.3` |
 | [`agnes`](https://github.com/linkaixiang4883/agnes) | 模型 provider | 国际站 `agnes` + 国内站 `agnes-cn`；`agnes-3.0-flash` / `agnes-2.5-flash`（512K，免费）与 `agnes-2.5-pro`（1M，reasoning） | 是 | `1.1.3` |
 | [`agnes-image`](https://github.com/linkaixiang4883/agnes-image) | 生成后端 | 文生图 / 图生图 / 多图合成，国际站 `agnes-image` + 国内站 `agnes-cn-image` | 是 | `1.2.4` |
@@ -21,7 +21,7 @@
 | [`opendesign`](https://github.com/linkaixiang4883/opendesign) | 模型 provider | OpenDesign Cloud 套餐网关（`amr-link.open-design.ai/v1`）；chat completions 主路径，上下文 / 输出 / 图片模态取自 `/v1/models`（eco 族视觉按实测校正为 True） | 是 | `0.3.6` |
 | [`user-todo`](https://github.com/linkaixiang4883/user-todo) | 桌面侧栏页 + 停靠面板 + 仪表盘页 + 会话命令 `/user-todo` | **面向人**的待办清单：agent 把需要你拍板/动手的事项记进来（只记用户本人；其他 profile 看不到，相关事项直接完整说明），桌面侧栏「待办」（一键唤出右侧面板）、停靠面板与仪表盘页都能增删改，新建时可用下拉挑归属项目；每条带会话、项目；gateway / CLI / TUI 里可直接输入 `/user-todo` 纯文本查看（默认本项目 open，`all` 跨项目，`<编号>` 看全文）。REST 接口见 [`user-todo/API.md`](https://github.com/linkaixiang4883/user-todo/blob/main/API.md) | 否 | `0.6.1` |
 
-`requires_hermes`：4 个 **≥ 0.21.6**；`agnes`、`opendesign`、`user-todo` **≥ 0.23.1**。版本真源是各插件 `plugin.yaml` 的 `version`。
+`requires_hermes`：`model-audit` **≥ 1.1.0**（SDK）；3 个 **≥ 0.21.6**（`opencode-go-usage`、`agnes-image`、`agnes-video`）；`agnes`、`opendesign`、`user-todo` **≥ 0.23.1**。版本真源是各插件 `plugin.yaml` 的 `version`。
 
 > 上表链接指向每个插件的独立公开仓库；安装说明、验收与变更分别在各自仓库的 `AGENT-INSTALL.md`、`CHANGELOG.md`。本仓的 `<插件>/` 目录是 Git 子模块，钉各独立仓库 `main` 的发布提交；日常开发在独立仓库的本地 clone。克隆本仓要带 `--recurse-submodules`（或 `git submodule update --init`）；安装请用独立仓库 URL，不要从本仓子目录安装。
 
@@ -163,7 +163,7 @@ hermes plugins install linkaixiang4883/<插件名> --enable
   （多 profile 下不会串）；`opencode-go-usage` 只把池里的 key 发给对应厂商的用量端点。key 不打印、不落盘、不进日志。
   唯一落盘例外：OpenDesign 设备码登录获批后，插件后端经公开 API 把 `OPENDESIGN_CONTROL_KEY` 写进 `<HERMES_HOME>/.env` 一行（不写插件目录、不回显）。
 - 都不修改 Hermes 源码文件：`model-audit` 只在运行时内存里包一层 **fail-open** 的采集钩子（装不上就降级为「无信号」）。
-- **已知债**：`model-audit` 仍会 import 私有核心符号，`hermes plugins validate` 会打印 `⚠ private core imports`；`agnes` 1.1.1 已迁公开面，不应再有该警告。
+- **已知债**：7 个插件 `validate` 不应再报 `⚠ private core imports`（`model-audit` 迁 SDK 后已清零；`agnes` 1.1.1 已迁公开面）。
   （结论仍是 `Validation passed`）—— 代价是核心一改就可能失效；`opendesign` / `agnes-image` / `agnes-video` 无此警告。
 
 ## 故障排查
@@ -175,7 +175,7 @@ hermes plugins install linkaixiang4883/<插件名> --enable
 | 桌面芯片不显示 | 是否正在用这两家的套餐模型（门控命中才注册芯片） |
 | 模型 / 图像 / 视频选不到 | `hermes model` / `hermes tools` 里有没有；视频还要 `hermes tools enable video_gen` |
 | 芯片显示 `Go —` / `GOAT —` | 凭证池与 `.env` 里都没有对应 key |
-| `validate` 打 `⚠ private core imports` | `model-audit` 已知债，见「安全边界」，不是装坏；若 `agnes` 仍报，说明装的是 1.1.0 及以前 |
+| `validate` 打 `⚠ private core imports` | 不应出现；`model-audit` 若报说明装的是 ≤0.10.0 旧版，`agnes` 若报说明是 ≤1.1.0 旧版 |
 | 版本对不上 | `plugin.yaml`（真源）↔ `dashboard/manifest.json` ↔ `openapi.yaml` 的 `info.version`（有接口契约的）↔ 本表 ↔ `AGENT-INSTALL.md` 期望值 ↔ `CHANGELOG.md` |
 
 ## 项目结构
