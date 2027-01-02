@@ -14,11 +14,11 @@
 | 插件 | 类型 | 一句话 | 需要 key | 版本 |
 |---|---|---|---|---|
 | [`model-audit`](https://github.com/linkaixiang4883/model-audit) | 桌面 rail 页 + 设置页 | 逐次记录「请求 alias → 响应返回 model」，按响应模型判同族/异族（SDK 无上游响应头）；桌面 `/model-audit` 页（24 小时 / 7 天 / 30 天窗口，含 TTFT / 总耗时 p50/p95 竖向柱状图 + 平均 tok/s）；桌面 Settings ▸ Plugins → 模型对账 可设保留天数 + 立即清理；仪表盘页面自 0.8.0 下线 | 否 | `0.11.1` |
-| [`opencode-go-usage`](https://github.com/linkaixiang4883/opencode-go-usage) | 桌面状态栏芯片 | OpenCode Go / Command Code GOAT / OpenDesign 的套餐用量（5h / 周 / 月或 5h / 7d）；只在使用这三家模型时出现，不占 rail 页面；OpenDesign 未登录时芯片显示「需登录」，面板点「登录 OpenDesign」走设备码登录 | 是 | `1.5.0` |
-| [`agnes`](https://github.com/linkaixiang4883/agnes) | 模型 provider | 国际站 `agnes` + 国内站 `agnes-cn`；`agnes-3.1-flash`（1M，限量开放，以账户目录为准）/ `agnes-3.0-flash` / `agnes-2.5-flash`（512K，免费）与 `agnes-2.5-pro`（1M，reasoning） | 是 | `1.3.0` |
+| [`opencode-go-usage`](https://github.com/linkaixiang4883/opencode-go-usage) | 桌面状态栏芯片 | OpenCode Go / Command Code GOAT / OpenDesign 的套餐用量（5h / 周 / 月或 5h / 7d）；按当前会话/模型或配置默认 provider 判定，命中这三家服务时出现，不占 rail 页面；OpenDesign 未登录时芯片显示「需登录」，面板点「登录 OpenDesign」走设备码登录 | 是 | `1.5.0` |
+| [`agnes`](https://github.com/linkaixiang4883/agnes) | 模型 provider | 国际站 `agnes` + 国内站 `agnes-cn`；`agnes-3.1-flash`（1M，限量开放，以账户目录为准）/ `agnes-3.0-flash` / `agnes-2.5-flash`（512K，免费）与 `agnes-2.5-pro`（1M，reasoning）；另有预览模型 `agnes-2.5-pro-beta` / `agnes-3.0-pro` | 是 | `1.3.0` |
 | [`agnes-image`](https://github.com/linkaixiang4883/agnes-image) | 生成后端 | 文生图 / 图生图 / 多图合成，国际站 `agnes-image` + 国内站 `agnes-cn-image` | 是 | `1.3.0` |
 | [`agnes-video`](https://github.com/linkaixiang4883/agnes-video) | 生成后端 | 文生视频 / 图生视频 / 关键帧动画，异步任务 + 轮询；`agnes-video-2.5` / `2.5-flash` | 是 | `1.4.0` |
-| [`opendesign`](https://github.com/linkaixiang4883/opendesign) | 模型 provider | OpenDesign Cloud 套餐网关（`amr-link.open-design.ai/v1`）；chat completions 主路径，上下文 / 输出 / 图片模态取自 `/v1/models`（eco 族视觉按实测校正为 True） | 是 | `0.4.0` |
+| [`opendesign`](https://github.com/linkaixiang4883/opendesign) | 模型 provider | OpenDesign Cloud 套餐网关（`amr-link.open-design.ai/v1`）；chat completions 主路径，上下文 / 输出预算 / 图片模态取自 `/v1/models`（输出预算仅展示，不发 `max_tokens`；eco 族视觉按实测校正为 True） | 是 | `0.4.0` |
 | [`user-todo`](https://github.com/linkaixiang4883/user-todo) | 桌面侧栏页 + 停靠面板 + 仪表盘页 + 会话命令 `/user-todo` | **面向人**的待办清单：agent 把需要你拍板/动手的事项记进来（只记用户本人；其他 profile 看不到，相关事项直接完整说明），桌面侧栏「待办」（一键唤出右侧面板）、停靠面板与仪表盘页都能增删改，新建时可用下拉挑归属项目；每条带会话、项目；gateway / CLI / TUI 里可直接输入 `/user-todo` 纯文本查看（默认本项目 open，`all` 跨项目，`<编号>` 看全文）。REST 接口见 [`user-todo/API.md`](https://github.com/linkaixiang4883/user-todo/blob/main/API.md) | 否 | `0.7.0` |
 
 `requires_hermes`：7 个插件全部 **≥ 1.1.0**（Python 插件 SDK）。版本真源是各插件 `plugin.yaml` 的 `version`。
